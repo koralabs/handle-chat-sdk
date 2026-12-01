@@ -70,21 +70,21 @@ jobs:
     - name: Build
       run: npm run build
 
-    # Publishes only versions the registry lacks, so unchanged-version pushes never fail.
+    # Pack once: both registries must receive the same bytes, with no second prepack build.
+    - name: Pack the built SDK and record digests
+      run: |
+        npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP" > "$RUNNER_TEMP/pack.json"
+        file=$(jq -er '.[0].filename' "$RUNNER_TEMP/pack.json")
+        echo "SDK_TARBALL=$RUNNER_TEMP/$file" >> "$GITHUB_ENV"
+        jq -r '.[0] | "\(.name)@\(.version) — \(.integrity)"' "$RUNNER_TEMP/pack.json" | tee -a "$GITHUB_STEP_SUMMARY"
+        sha256sum assets/libsignal_bg.wasm | tee -a "$GITHUB_STEP_SUMMARY"
+
     - name: Publish to npmjs
       env:
         NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        PUBDIR: .
-      run: |
-        V=$(node -p "require('./package.json').version")
-        if [ "$(npm view "@koralabs/handle-chat-sdk@$V" version 2>/dev/null)" = "$V" ]; then echo "already on npmjs"; exit 0; fi
-        cd "." && npm publish --access public
+      run: bash scripts/publish-tarball.sh https://registry.npmjs.org
 
     - name: Publish to GitHub Packages
       env:
-        PUBDIR: .
-      run: |
-        V=$(node -p "require('./package.json').version")
-        if [ "$(npm view "@koralabs/handle-chat-sdk@$V" version --@koralabs:registry=https://npm.pkg.github.com --//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }} 2>/dev/null)" = "$V" ]; then echo "already on GitHub Packages"; exit 0; fi
-        npm config set //npm.pkg.github.com/:_authToken ${{ secrets.GITHUB_TOKEN }}
-        (cd "." && npm publish --@koralabs:registry='https://npm.pkg.github.com')
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: bash scripts/publish-tarball.sh https://npm.pkg.github.com
