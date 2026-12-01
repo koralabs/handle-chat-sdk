@@ -14,22 +14,55 @@ permissions:
 jobs:
   deploy:
     name: Deploying from ${{ github.ref_name }}
+    if: github.ref == 'refs/heads/master'
     environment: mainnet
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: handle-chat-sdk
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
       with:
+        path: handle-chat-sdk
+        persist-credentials: false
         fetch-depth: 0
     - name: Verify local test evidence (tests run locally, never in Actions)
       run: |
-        c=$(jq -er 'select(.result == "pass") | .commit' .local-test-evidence.json) && git diff --quiet "$c" HEAD -- . ':!.local-test-evidence.json' ':!*.md' ':!**/*.md' || { echo "::error::no valid local test evidence for this commit: run adahandle-deployments/common/test-evidence.sh record locally and push the evidence commit"; exit 1; }
+        if ! c=$(jq -er 'select(.result == "pass") | .commit' .local-test-evidence.json) || ! git diff --quiet "$c" HEAD -- . ':!.local-test-evidence.json' ':!*.md' ':!**/*.md'; then
+          echo "::error::no valid local test evidence for this commit: run adahandle-deployments/common/test-evidence.sh record locally and push the evidence commit"
+          exit 1
+        fi
 
     - name: Setup Node
       uses: actions/setup-node@v4
       with:
         node-version: 26
         registry-url: https://registry.npmjs.org
+
+    - name: Checkout the tested Chat sources
+      uses: actions/checkout@v4
+      with:
+        repository: koralabs/chat.handle.me
+        ref: 82106b4251ef308dd7a82db34fecc4a58620aa24
+        path: chat.handle.me
+        token: ${{ secrets.DEPLOYMENT_ACCESS_TOKEN }}
+        persist-credentials: false
+    - name: Checkout the pinned WASM provisioning script
+      uses: actions/checkout@v4
+      with:
+        repository: koralabs/adahandle-deployments
+        ref: 84ad40cbb015209e1d203b34dcae5e7fc9906a72
+        path: adahandle-deployments
+        sparse-checkout: common/build-rust-wasm-deps.sh
+        sparse-checkout-cone-mode: false
+        token: ${{ secrets.DEPLOYMENT_ACCESS_TOKEN }}
+        persist-credentials: false
+    - name: Build pinned Chat WASM
+      working-directory: chat.handle.me
+      run: |
+        source ../adahandle-deployments/common/build-rust-wasm-deps.sh
+        build_rust_wasm_deps libsignal-wasm
 
     - name: Install
       run: npm ci
@@ -44,7 +77,7 @@ jobs:
         PUBDIR: .
       run: |
         V=$(node -p "require('./package.json').version")
-        if [ "$(npm view @koralabs/handle-chat-sdk@$V version 2>/dev/null)" = "$V" ]; then echo "already on npmjs"; exit 0; fi
+        if [ "$(npm view "@koralabs/handle-chat-sdk@$V" version 2>/dev/null)" = "$V" ]; then echo "already on npmjs"; exit 0; fi
         cd "." && npm publish --access public
 
     - name: Publish to GitHub Packages
@@ -52,6 +85,6 @@ jobs:
         PUBDIR: .
       run: |
         V=$(node -p "require('./package.json').version")
-        if [ "$(npm view @koralabs/handle-chat-sdk@$V version --@koralabs:registry=https://npm.pkg.github.com --//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }} 2>/dev/null)" = "$V" ]; then echo "already on GitHub Packages"; exit 0; fi
+        if [ "$(npm view "@koralabs/handle-chat-sdk@$V" version --@koralabs:registry=https://npm.pkg.github.com --//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }} 2>/dev/null)" = "$V" ]; then echo "already on GitHub Packages"; exit 0; fi
         npm config set //npm.pkg.github.com/:_authToken ${{ secrets.GITHUB_TOKEN }}
         (cd "." && npm publish --@koralabs:registry='https://npm.pkg.github.com')

@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test \"test/**/*.test.mjs\"",
+    "test": "npm run build && node --test --test-concurrency=2 \"test/**/*.test.mjs\"",
     "examples": "node examples/quickstart.mjs && node examples/guardian-flow.mjs",
     "prepack": "npm run build"
   },
