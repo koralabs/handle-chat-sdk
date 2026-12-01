@@ -32,15 +32,27 @@ function fakeFetch(routes, calls = []) {
   };
 }
 
+const address = 'addr_test1qz2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzer3jcu5d8ps7zex2k2xt3uqxgjqnnj83ws8lhrn648jjxtwq2ytjqp';
+const policy = 'ab'.repeat(28);
+const owner = (name) => {
+  const hex = Buffer.from(name).toString('hex');
+  return {
+    [`/handles/${name}`]: { policy, hex, resolved_addresses: { ada: 'not-the-owner' } },
+    [`/assets/${policy}${hex}/addresses?count=100&page=1`]: [{ address, quantity: '1' }],
+    [`/addresses/${address}`]: { address, script: false, type: 'shelley' }
+  };
+};
 test('ChainAnchorStore resolves the newest anchor for the handle, skipping others', async () => {
   const calls = [];
   const store = new ChainAnchorStore({
     env: 'preview',
-    blockfrostApiKey: 'KEY',
+    demeterApiKey: 'KEY',
     fetchImpl: fakeFetch(
       {
-        '/handles/alice': { resolved_addresses: { ada: 'addr_test1x' } },
-        'addr_test1x/transactions?order=desc&count=25': [{ tx_hash: 't1' }, { tx_hash: 't2' }, { tx_hash: 't3' }],
+        ...owner('alice'),
+        '/txs/t3': { valid_contract: true },
+        '/txs/t3/utxos': { inputs: [{ address }] },
+        [`${address}/transactions?order=desc&count=25&page=1`]: [{ tx_hash: 't1' }, { tx_hash: 't2' }, { tx_hash: 't3' }],
         '/txs/t1/metadata': [{ label: '1', json_metadata: {} }],
         '/txs/t2/metadata': [{ label: String(ANCHOR_METADATA_LABEL), json_metadata: encodeAnchorMetadata('$mallory', Uint8Array.of(9)) }],
         '/txs/t3/metadata': [{ label: String(ANCHOR_METADATA_LABEL), json_metadata: encodeAnchorMetadata('$alice', Uint8Array.of(1, 2)) }]
@@ -50,18 +62,22 @@ test('ChainAnchorStore resolves the newest anchor for the handle, skipping other
   });
   assert.deepEqual(await store.resolve('$alice'), Uint8Array.of(1, 2));
   assert.equal(calls[0].url, 'https://preview.api.handle.me/handles/alice');
-  assert.equal(calls[1].init.headers.project_id, 'KEY');
-  assert.match(calls[1].url, /^https:\/\/cardano-preview\.blockfrost\.io\/api\/v0\//);
+  assert.equal(calls[0].init.headers?.['dmtr-api-key'], undefined);
+  for (const { url, init } of calls.slice(1)) {
+    assert.equal(new URL(url).origin, 'https://cardano-preview.blockfrost-m1.dmtr.host');
+    assert.equal(init.headers['dmtr-api-key'], 'KEY');
+    assert.equal(init.redirect, 'manual');
+  }
 });
 
-test('ChainAnchorStore returns null for unknown handle or no anchor, and throws on Blockfrost errors', async () => {
-  const mk = (routes) => new ChainAnchorStore({ env: 'mainnet', blockfrostApiKey: 'k', fetchImpl: fakeFetch(routes) });
+test('ChainAnchorStore distinguishes absence from invalid ownership data or a Demeter failure', async () => {
+  const mk = (routes) => new ChainAnchorStore({ env: 'mainnet', demeterApiKey: 'k', fetchImpl: fakeFetch(routes) });
   assert.equal(await mk({}).resolve('$ghost'), null);
-  assert.equal(await mk({ '/handles/bob': { resolved_addresses: {} } }).resolve('$bob'), null);
-  const none = mk({ '/handles/bob': { resolved_addresses: { ada: 'a1' } }, 'a1/transactions?order=desc&count=25': [] });
+  await assert.rejects(mk({ '/handles/bob': { resolved_addresses: {} } }).resolve('$bob'), /invalid owner asset/);
+  const none = mk({ ...owner('bob'), [`${address}/transactions?order=desc&count=25&page=1`]: [] });
   assert.equal(await none.resolve('$bob'), null);
   assert.equal(none.apiBase, 'https://api.handle.me');
-  await assert.rejects(mk({ '/handles/bob': { resolved_addresses: { ada: 'a1' } } }).resolve('$bob'), /Blockfrost .*404/);
+  await assert.rejects(mk(owner('bob')).resolve('$bob'), /Demeter: 404/);
 });
 
 test('publishAnchor builds, wallet-signs, assembles and submits in order', async () => {

@@ -83,8 +83,7 @@ test('offline sends queue, flush in order once the network returns, and receipts
   aliceNet.up = false;
   const id1 = alice.sendContent('$bob', textMessage('first'));
   const id2 = alice.sendContent('$bob', textMessage('second'));
-  await until(() => aliceNet.sent.length === 2); // both refused, then enqueued
-  await new Promise((r) => setTimeout(r, 20));
+  await alice.flush();
   assert.equal(alice.sentState(id1), 'queued');
   assert.equal(alice.sentState(id2), 'queued');
   assert.equal(bobGot.length, 0);
@@ -163,23 +162,26 @@ test('impostors never surface, and a re-anchored handle warns while the establis
   await impostor.start(await seedFor('evil', 9));
   impostor.openChatWithBundle('$bob', bob.myBundle());
   impostor.send('$bob', 'it is really me');
-  await new Promise((r) => setTimeout(r, 200));
+  await impostor.flush();
+  await bob.flush();
   assert.equal(bobGot.length, 0);
 
   // the real alice is re-anchored (directory now points at a different bundle): warn, but keep accepting
   alice.openChat('$bob');
   alice.send('$bob', 'before re-anchor');
   await until(() => bobGot.length === 1);
-  assert.equal(changes.length, 0);
+  assert.deepEqual(changes.map(c => c.anchorDiverged), [false]);
+  assert.deepEqual(changes[0].knownKey, alice.myIdentityKey());
+  assert.deepEqual(changes[0].newKey, impostor.myIdentityKey());
   const other = new ChatService('$alice', new MemoryDirectory(), hub.transport(), null);
   await other.start(await seedFor('someone-else', 7));
   directory.publish('$alice', other.myBundle());
   alice.send('$bob', 'after re-anchor');
   await until(() => bobGot.length === 2);
-  assert.equal(changes.length, 1);
-  assert.equal(changes[0].handle, '$alice');
-  assert.equal(changes[0].anchorDiverged, true);
-  assert.notDeepEqual([...changes[0].knownKey], [...changes[0].newKey]);
+  assert.deepEqual(bobGot.map((m) => m.text), ['before re-anchor', 'after re-anchor']);
+  assert.equal(changes.length, 1, 'pinned conversation does not poll the directory');
+  await assert.rejects(bob.openChatAsync('$alice'), /Identity key changed/);
+  assert.deepEqual(changes.slice(1), [{ handle: '$alice', knownKey: alice.myIdentityKey(), newKey: other.myIdentityKey(), anchorDiverged: true }]);
   [bob, alice, impostor, other].forEach((s) => s.stop());
 });
 

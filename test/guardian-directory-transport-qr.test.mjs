@@ -55,12 +55,12 @@ test('guardian helpers build and parse every guardian payload kind', () => {
       guardianInvite({ secretRef: 'policy-7', label: 'Seed phrase', shard: 'AAEC' }),
       { secretRef: 'policy-7', label: 'Seed phrase', shard: 'AAEC' }
     ],
-    ['guardian-consent', guardianConsent({ secretRef: 'policy-7', accepted: true }), { secretRef: 'policy-7', accepted: true }],
-    ['recovery-notify', recoveryNotify({ secretRef: 'policy-7', requestId: 'recovery-1' }), { secretRef: 'policy-7', requestId: 'recovery-1' }],
+    ['guardian-consent', guardianConsent({ secretRef: 'policy-7', accept: true }), { secretRef: 'policy-7', accept: true }],
+    ['recovery-notify', recoveryNotify({ secretRef: 'policy-7', session: 'cmVjb3ZlcnktMQ==' }), { secretRef: 'policy-7', session: 'cmVjb3ZlcnktMQ==' }],
     [
       'approval-coordination',
-      approvalCoordination({ secretRef: 'policy-7', requestId: 'recovery-1', shard: 'AAEC' }),
-      { secretRef: 'policy-7', requestId: 'recovery-1', shard: 'AAEC' }
+      approvalCoordination({ secretRef: 'policy-7', approve: true, shard: 'AAEC' }),
+      { secretRef: 'policy-7', approve: true, shard: 'AAEC' }
     ]
   ];
 

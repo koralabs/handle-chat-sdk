@@ -1,7 +1,8 @@
 // Real-network coverage for the mesh layer: a loopback relay+mailbox+presence "helper" (WebSocket on
 // 127.0.0.1, circuit-relay v2 server) and real MeshClient / b2b / node code talking to it.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after } from 'node:test';
+import { cleanup } from 'node-datachannel';
 import { createLibp2p } from 'libp2p';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayServer } from '@libp2p/circuit-relay-v2';
@@ -13,6 +14,9 @@ import { MeshClient } from '../lib/src/chat/mesh/client.js';
 import { B2B_PROTOCOL, dialDirect, startDirectListener } from '../lib/src/chat/mesh/b2b.js';
 import { createNode, handleRequests, request } from '../lib/src/chat/mesh/node.js';
 import { MAILBOX_PROTOCOL, PRESENCE_PROTOCOL } from '../lib/src/chat/mesh/protocol.js';
+
+// Native WebRTC resources are process-wide; close them only after all mesh clients have stopped.
+after(cleanup);
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

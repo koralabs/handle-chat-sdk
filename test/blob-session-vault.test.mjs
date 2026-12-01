@@ -89,7 +89,17 @@ function fakeIndexedDB() {
     queueMicrotask(() => { req.result = run(); req.onsuccess?.(); });
     return req;
   };
-  const db = { transaction: () => ({ objectStore: () => ({ put: (v, k) => request(() => (store.set(k, v), k)), get: (k) => request(() => store.get(k)) }) }) };
+  const db = { transaction: () => {
+    const tx = { objectStore: () => ({
+      get: (key) => request(() => store.get(key)),
+      put: (value, key) => request(() => {
+        store.set(key, value);
+        queueMicrotask(() => tx.oncomplete?.());
+        return key;
+      })
+    }) };
+    return tx;
+  } };
   return {
     store,
     open: () => {
