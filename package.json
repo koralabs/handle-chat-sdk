@@ -1,6 +1,6 @@
 {
   "name": "@koralabs/handle-chat-sdk",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Programmatic client for handle-to-handle E2E chat (chat.handle.me): wallet-rooted identities (sign-to-derive), libsignal WASM sessions, transports, invite links, and the SSR guardian payloads.",
   "type": "module",
   "main": "lib/src/index.js",
@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test \"test/**/*.test.mjs\"",
+    "test": "npm run build && node --test --test-concurrency=2 \"test/**/*.test.mjs\"",
     "examples": "node examples/quickstart.mjs && node examples/guardian-flow.mjs",
     "prepack": "npm run build"
   },
@@ -39,6 +39,7 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/qrcode-generator": "^0.0.16",
+    "node-datachannel": "^0.32.3",
     "typescript": "^5.7.2"
   },
   "keywords": [

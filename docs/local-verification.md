@@ -11,7 +11,7 @@ The SDK is built from the client source in the private `koralabs/chat.handle.me`
 ## Requirements
 
 - Read access to `koralabs/chat.handle.me`.
-- Node.js 22 or newer. The dependency tree needs it (`p-retry@8` requires `>=22`), and `npm test` passes a quoted glob that Node 20's `--test` does not expand. Verified on 22.23.2 and 24.21.0.
+- Node.js 26, matching `package.json` and the master release workflow.
 - The libsignal WASM toolchain pinned by chat.handle.me. You only need it if `../chat.handle.me/libsignal-wasm/pkg/` has not been built yet:
   - Rust `1.95.0` with target `wasm32-unknown-unknown`. rustup installs it from `libsignal-wasm/rust-toolchain.toml`.
   - `wasm-pack` `0.13.1`
@@ -58,10 +58,10 @@ The last build line names the upstream input, for example:
 built lib/ from 23 staged sources (+ libsignal WASM asset) — chat.handle.me HEAD <sha>
 ```
 
-The line ends in `+ uncommitted changes` if the chat checkout has local edits under the built paths, and starts with `origin/HEAD <sha>` when the checkout lacks the source and its fetched default branch was used. The WASM is not byte-identical across checkout paths: the same commit and toolchain gave different `libsignal_bg.wasm` hashes when built in place and in the temporary copy. So record the source commit, not a WASM hash. Record that line, the Node version, and the `node --test` summary (`tests 18 / pass 18 / fail 0` as of 2026-10-28) in the PR.
+The line ends in `+ uncommitted changes` if the chat checkout has local edits under the built paths, and starts with `origin/HEAD <sha>` when the checkout lacks the source and its fetched default branch was used. The WASM is not byte-identical across checkout paths: the same commit and toolchain gave different `libsignal_bg.wasm` hashes when built in place and in the temporary copy. Record the source commit, toolchain, Node version, and test summary. Compare the **published** WASM with the release runner’s hash, not a different checkout’s hash.
 
 ## What this does and does not prove
 
-It proves that the SDK compiles against the named chat.handle.me commit with the pinned libsignal WASM. It also proves the 18 tests pass: the cross-repo identity vector, Signal sessions and state import, the message, invite, guardian, directory, transport and QR helpers, and both examples run end to end over the in-memory hub.
+The local suite covers the cross-repo identity vector, Signal sessions and state import, guardian and directory behavior, real loopback mesh transport, and both examples. Browser recovery and the registry artifact require separate consumer verification.
 
-It does not test the browser, the mesh or relay transport, or a published npm artifact. `1.0.x` has not been published, and the `handle-chat-sdk` publish workflow is disabled.
+The `master` release workflow checks the local evidence, checks out the exact Chat and WASM provisioner commits named in `.github/workflows/deploy.yml`, builds with Node 26, and packs once. Both registries receive that tarball; a retry skips a version only if its integrity matches. Compare the npm `dist.integrity` and the extracted WASM SHA-256 to the workflow output. Install the exact version from the registry (no sibling symlink) when verifying a consumer.
