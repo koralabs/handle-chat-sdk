@@ -4,7 +4,7 @@
 // libsignal WASM artifact is staged into assets/. Relative imports in the emitted .js are given
 // explicit .js extensions so the package loads under plain Node ESM as well as bundlers.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,21 +52,6 @@ function run(cmd, args, opts = {}) {
   if (result.error) fail(`${cmd} ${args.join(' ')} failed: ${result.error.message}`);
   if (result.status !== 0) fail(`${cmd} ${args.join(' ')} failed`, result.status ?? 1);
   return result;
-}
-
-function copyChatSourceToTemp(sourceDir, reason) {
-  tempChat = mkdtempSync(path.join(tmpdir(), 'handle-chat-sdk-chat-'));
-  for (const rel of chatArchivePaths) {
-    const from = path.join(sourceDir, ...rel.split('/'));
-    const to = path.join(tempChat, ...rel.split('/'));
-    mkdirSync(path.dirname(to), { recursive: true });
-    cpSync(from, to, { recursive: true });
-  }
-  if (!hasRequiredChatSource(tempChat)) {
-    fail('temporary chat.handle.me source is missing src/chat, src/signal, or libsignal-wasm/build.sh.');
-  }
-  console.log(`using temporary chat.handle.me source because ${reason}`);
-  return tempChat;
 }
 
 function materializeOriginHead() {
@@ -121,18 +106,15 @@ function resolveUsableChatSource() {
   }
   if (!hasRequiredChatSource(chatCheckout)) return materializeOriginHead();
   chatProvenance = describeCheckout();
-  if (existsSync(path.join(chatCheckout, wasmRel))) return chatCheckout;
-  return copyChatSourceToTemp(chatCheckout, `${chatCheckout} has source but no built libsignal WASM`);
+  return chatCheckout;
 }
 
 chat = resolveUsableChatSource();
 const wasmPkg = path.join(chat, 'libsignal-wasm', 'pkg');
 const wasmBin = path.join(chat, wasmRel);
 
-if (!existsSync(wasmBin)) {
-  console.log('libsignal WASM not built — building from source (libsignal-wasm/build.sh)...');
-  run('bash', ['build.sh'], { cwd: path.join(chat, 'libsignal-wasm') });
-}
+console.log('Building libsignal WASM from source (libsignal-wasm/build.sh)...');
+run('bash', ['build.sh'], { cwd: path.join(chat, 'libsignal-wasm') });
 if (!existsSync(wasmBin)) {
   fail(`libsignal WASM still missing after build (${wasmBin}).`);
 }

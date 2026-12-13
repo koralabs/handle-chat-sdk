@@ -62,12 +62,13 @@ const track = (svc) => {
   return got;
 };
 
-test('offline sends queue, flush in order once the network returns, and receipts only ever advance status', async () => {
+test('offline sends queue, flush in order once the network returns, and receipts only ever advance status', async (t) => {
   const directory = new MemoryDirectory();
   const hub = new MemoryHub();
   const aliceNet = gate(hub.transport());
   const alice = new ChatService('$alice', directory, aliceNet, memoryVault());
   const bob = new ChatService('$bob', directory, hub.transport(), null);
+  t.after(() => { alice.stop(); bob.stop(); });
   await alice.start(await seedFor('a', 1));
   await bob.start(await seedFor('b', 2));
   const bobGot = track(bob);
