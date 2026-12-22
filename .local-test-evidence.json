@@ -1,6 +1,6 @@
 {
-  "commit": "2ff4553f0606506b47819e2398789097d3d18687",
+  "commit": "8c23f789ef69a3cb9114b2a1562417f85424da26",
   "result": "pass",
-  "command": "scripts/local-tests.sh",
-  "at": "2026-12-01T22:03:55Z"
+  "command": "bash /home/jesse/src/koralabs/tmp/handle-chat-sdk-teardown-record-gate.sh 8c23f789ef69a3cb9114b2a1562417f85424da26 92e68b6834d1bf6c625f6000bb3682cc7d9bc873 /var/tmp/chat-sdk-authorized-lhxPXyvt/inputs/sdk-1.1.0.tgz /var/tmp/chat-sdk-authorized-lhxPXyvt/npm-cache",
+  "at": "2026-12-22T10:20:37Z"
 }
